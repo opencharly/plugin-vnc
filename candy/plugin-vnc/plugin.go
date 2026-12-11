@@ -43,7 +43,8 @@ func NewProvider() pb.ProviderServer { return &provider{} }
 // (schema/vnc.cue), which the host splices onto the base and validates every
 // authored `vnc:` step's plugin_input against.
 func NewMeta() pb.PluginMetaServer {
-	return sdk.NewMeta("2026.178.1200",
+	return sdk.NewMeta(
 		[]sdk.ProvidedCapability{{Class: "verb", Word: "vnc", InputDef: "#VncInput"}},
-		schemaFS)
+		schemaFS,
+	)
 }
