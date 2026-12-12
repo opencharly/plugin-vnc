@@ -7,10 +7,8 @@ plugin-vnc:
             ZRLE decode), served OUT-OF-PROCESS over go-plugin gRPC via the charly plugin
             SDK (github.com/opencharly/sdk). charly's loader fetches this candy's repo, go-builds the
             provider binary on the HOST, and serves it via LocalTransport — so the RFB client
-            lives HERE, out of charly's core check surface (the latest external dep-shed after
-            candy/plugin-cdp; nothing VNC-specific remains in core — the former `charly check
-            vnc vm` CLI is subsumed into the declarative `vnc:` verb against a vm target).
-            Since the schema-compaction cutover an authored `vnc:` step desugars to the
+            lives HERE, out of charly's core check surface; a VM is checked with the declarative `vnc:` verb against a vm target.
+            An authored `vnc:` step desugars to the
             internal plugin/plugin_input envelope, and every vnc-exclusive modifier
             (method/x/y/text/key/artifact/http_method/params) lives in the plugin's OWN
             #VncInput (schema/vnc.cue); the verb dispatches through the provider registry
@@ -22,7 +20,7 @@ plugin-vnc:
             listener bridged/tunneled to a host-reachable TCP address — plus the resolved
             password, so this plugin needs no container inspection at all. Provides status/screenshot/click/mouse/
             type/key/rfb/session (session = the host-side detached RFB framebuffer recorder over the runner's
-            generic background-session service, Cutover E E-1). The R10 consumer is a wayvnc-bearing pod bed whose check composes this
+            generic background-session service). The R10 consumer is a wayvnc-bearing pod bed whose check composes this
             plugin (e.g. sway-browser-vnc via sway-desktop-vnc).
         plugin:
             source: github.com/opencharly/plugin-vnc/candy/plugin-vnc
