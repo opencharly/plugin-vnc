@@ -14,21 +14,19 @@ package params
 //     Describe channel; the host splices it onto the base (base ++ plugin) and
 //     validates every authored `vnc:` step's plugin_input against #VncInput.
 //
-// Since the schema-compaction cutover the per-verb fields LEFT core #Op: an
-// authored `vnc: <method>` step (scalar sugar) or `vnc: {method: …, x: …}` (map
-// form) desugars to the INTERNAL plugin/plugin_input envelope, and every
-// vnc-exclusive modifier lives HERE — the former core #VncMethod enum is this
-// def's `method` field, and the former shared #Op `method` modifier (which `rfb`
-// used for the raw RFB sub-method) is RENAMED `http_method` (the input's
-// `method` key is the VERB method), mirroring the cdp `raw` rename. The shared
-// assertion matchers (exit_status/stdout/stderr) and the general `timeout` stay
-// on core #Op, read off the step Op by the provider.
+// The verb's own fields are not on core #Op: an authored `vnc: <method>` step
+// (scalar sugar) or `vnc: {method: …, x: …}` (map form) desugars to the
+// INTERNAL plugin/plugin_input envelope, and every vnc-exclusive modifier
+// lives HERE — the method enum is this def's `method` field, so the raw RFB
+// sub-method is `http_method` (the input's `method` key is the VERB method).
+// The shared assertion matchers (exit_status/stdout/stderr) and the general
+// `timeout` stay on core #Op, read off the step Op by the provider.
 //
 // SELF-CONTAINED: it references NO base def, so it compiles standalone
 // (gengotypes + the load-gate compile) AND splices onto the base (base ++ plugin
 // is a def-name collision check, not a base-reference resolver).
 type VncInput struct {
-	// method — the vnc method to dispatch (the former core #VncMethod enum; also
+	// method — the vnc method to dispatch (also
 	// the scalar-sugar primary: `vnc: <method>`).
 	Method string `yaml:"method,omitempty" json:"method"`
 
@@ -55,8 +53,7 @@ type VncInput struct {
 	KeyName string `yaml:"key,omitempty" json:"key,omitempty"`
 
 	// http_method — the raw RFB sub-method `rfb` sends (key/pointer/cut-text/
-	// fbupdate-request; RENAMED from the former shared #Op `method` modifier —
-	// `method` here is the VERB method), mirroring the cdp `raw` rename.
+	// fbupdate-request (`method` here is the VERB method), as cdp's `raw` does.
 	HttpMethod string `yaml:"http_method,omitempty" json:"http_method,omitempty"`
 
 	// params — the JSON params blob `rfb` passes to the sub-method.
@@ -67,7 +64,11 @@ type VncInput struct {
 
 	// artifact_min_bytes / artifact_min_dimensions / artifact_not_uniform /
 	// artifact_contains_text — the post-run artifact-reality assertions
-	// (sdk.RunArtifactValidators).
+	// (sdk.RunArtifactValidators). `artifact_contains_text` is OCR: the shared
+	// implementation reads the text out of the PNG with tesseract ON THE HOST (so the
+	// engine and its language data are a host prerequisite of any bed that authors it),
+	// which is what lets a `vnc: screenshot` assert what the STREAMED DESKTOP shows
+	// rather than only that a file exists and is not uniform.
 	ArtifactMinBytes int `yaml:"artifact_min_bytes,omitempty" json:"artifact_min_bytes,omitempty"`
 
 	ArtifactMinDimensions string `yaml:"artifact_min_dimensions,omitempty" json:"artifact_min_dimensions,omitempty"`
@@ -76,7 +77,7 @@ type VncInput struct {
 
 	ArtifactContainsText string `yaml:"artifact_contains_text,omitempty" json:"artifact_contains_text,omitempty"`
 
-	// session — the DETACHED host-side recorder (Cutover E, E-1): `vnc: session` starts
+	// session — the DETACHED host-side recorder: `vnc: session` starts
 	// the plugin's OWN binary in recorder mode through the runner's generic
 	// background-session service (plugin-check's verb:session seam). The recorder
 	// holds the RFB wire itself — the provider stays wire-free — polls the

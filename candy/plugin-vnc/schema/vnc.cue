@@ -10,21 +10,19 @@
 //     Describe channel; the host splices it onto the base (base ++ plugin) and
 //     validates every authored `vnc:` step's plugin_input against #VncInput.
 //
-// Since the schema-compaction cutover the per-verb fields LEFT core #Op: an
-// authored `vnc: <method>` step (scalar sugar) or `vnc: {method: …, x: …}` (map
-// form) desugars to the INTERNAL plugin/plugin_input envelope, and every
-// vnc-exclusive modifier lives HERE — the former core #VncMethod enum is this
-// def's `method` field, and the former shared #Op `method` modifier (which `rfb`
-// used for the raw RFB sub-method) is RENAMED `http_method` (the input's
-// `method` key is the VERB method), mirroring the cdp `raw` rename. The shared
-// assertion matchers (exit_status/stdout/stderr) and the general `timeout` stay
-// on core #Op, read off the step Op by the provider.
+// The verb's own fields are not on core #Op: an authored `vnc: <method>` step
+// (scalar sugar) or `vnc: {method: …, x: …}` (map form) desugars to the
+// INTERNAL plugin/plugin_input envelope, and every vnc-exclusive modifier
+// lives HERE — the method enum is this def's `method` field, so the raw RFB
+// sub-method is `http_method` (the input's `method` key is the VERB method).
+// The shared assertion matchers (exit_status/stdout/stderr) and the general
+// `timeout` stay on core #Op, read off the step Op by the provider.
 //
 // SELF-CONTAINED: it references NO base def, so it compiles standalone
 // (gengotypes + the load-gate compile) AND splices onto the base (base ++ plugin
 // is a def-name collision check, not a base-reference resolver).
 #VncInput: {
-	// method — the vnc method to dispatch (the former core #VncMethod enum; also
+	// method — the vnc method to dispatch (also
 	// the scalar-sugar primary: `vnc: <method>`).
 	method: "status" | "screenshot" | "click" | "mouse" | "type" | "key" | "rfb" | "session"
 	// action — start|stop|status for a session (session). session start begins
@@ -43,8 +41,7 @@
 	// key — the named key `key` presses.
 	key?: string @go(KeyName)
 	// http_method — the raw RFB sub-method `rfb` sends (key/pointer/cut-text/
-	// fbupdate-request; RENAMED from the former shared #Op `method` modifier —
-	// `method` here is the VERB method), mirroring the cdp `raw` rename.
+	// fbupdate-request (`method` here is the VERB method), as cdp's `raw` does.
 	http_method?: string @go(HttpMethod)
 	// params — the JSON params blob `rfb` passes to the sub-method.
 	params?: string
@@ -61,7 +58,7 @@
 	artifact_min_dimensions?: string & =~"^[0-9]+x[0-9]+$" @go(ArtifactMinDimensions)
 	artifact_not_uniform?:    bool                         @go(ArtifactNotUniform)
 	artifact_contains_text?:  string                       @go(ArtifactContainsText)
-	// session — the DETACHED host-side recorder (Cutover E, E-1): `vnc: session` starts
+	// session — the DETACHED host-side recorder: `vnc: session` starts
 	// the plugin's OWN binary in recorder mode through the runner's generic
 	// background-session service (plugin-check's verb:session seam). The recorder
 	// holds the RFB wire itself — the provider stays wire-free — polls the
