@@ -2,6 +2,25 @@
 
 package params
 
+// The `vnc` plugin's OWN CUE schema — the typed plugin_input for the `vnc`
+// RFB/VNC check verb. It is the SINGLE SOURCE for this plugin's params, used two
+// ways:
+//
+//  1. GENERATE the Go param struct — `cue exp gengotypes` (the schema→Go pipeline
+//     wraps this under a `package params` header) emits ../params/cue_types_gen.go,
+//     so the verb decodes plugin_input into a TYPED struct, never a hand-parsed map.
+//  2. VALIDATE authored input AT RUNTIME — the plugin serves this source over the
+//     Describe channel; the host splices it onto the base (base ++ plugin) and
+//     validates every authored `vnc:` step's input against #VncInput.
+//
+// Every vnc-exclusive modifier lives HERE — the method enum is this def's `method`
+// field, so the raw RFB sub-method is `http_method` (the input's `method` key is
+// the VERB method). The shared step modifiers (id, run_as, timeout, exit_status,
+// stdout, stderr) stay on the step.
+//
+// SELF-CONTAINED: it references NO base def, so it compiles standalone
+// (gengotypes + the load-gate compile) AND splices onto the base (base ++ plugin
+// is a def-name collision check, not a base-reference resolver).
 type VncInput struct {
 	// method — the vnc method to dispatch; author the map form `vnc: {method: status}`.
 	// The input is a mapping: a raw scalar (`vnc: status`) is rejected.
