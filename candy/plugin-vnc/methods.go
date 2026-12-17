@@ -13,17 +13,14 @@ import (
 	"github.com/opencharly/spec/spec"
 )
 
-// methods.go is the vnc method dispatcher: the 7-method surface moved from charly/vnc.go
-// (plus the session method, plan Cutover E, E-1 — dispatched from provider.go before
-// dialing, over the runner's generic background-session service),
-// refactored from CLI Run() methods that PRINTED to stdout/stderr into functions that
-// RETURN the captured output string (status) or WRITE a PNG artifact + return a one-line
-// confirmation (screenshot) — so provider.go can feed the output through the shared sdk
-// matcher pipeline + sdk.RunArtifactValidators (a host-side matcher step does
-// not run for an out-of-process verb). The RFB wire behaviour, the X11 keysym tables, and
-// the status tokens are unchanged, so a bed authored against the in-tree verb passes
-// unchanged. The RFB client (vnc_client.go) lives in THIS module now; the plugin resolves the dialable
-// endpoint via the generic cc.ResolveGraphicsEndpoint reverse-leg — no venue resolution here.
+// methods.go is the vnc method dispatcher: the 7-method surface (status/screenshot/click/
+// mouse/type/key/rfb), returning the captured output string (status) or writing a PNG
+// artifact + returning a one-line confirmation (screenshot) — so provider.go can return
+// the observation and run sdk.RunArtifactValidators for the screenshot artifact, with the
+// step's stdout/stderr/exit_status matchers judged by the runner (D-ROLE-5). The RFB wire
+// behaviour, the X11 keysym tables, and the status tokens are unchanged. The RFB client
+// (vnc_client.go) lives in THIS module; the plugin resolves the dialable endpoint via the
+// generic cc.ResolveGraphicsEndpoint reverse-leg — no venue resolution here.
 //
 // Two in-tree extras did NOT move: `vnc passwd` (wayvnc auth is provisioned at DEPLOY time
 // by the wayvnc / sway-desktop-vnc candy, not the check verb) and the `vnc click`
@@ -48,13 +45,12 @@ var requiredModifiers = map[string][]string{
 
 // dispatch checks required modifiers, dials the host-pre-resolved RFB endpoint, and runs
 // one vnc method, returning its captured output. The per-verb fields ride the typed plugin
-// input (params.VncInput, decoded once by provider.go); op stays for the SHARED #Op fields
-// (the required-modifier check off op.PluginInput). A returned error is the verb FAILING
-// (the in-tree CLI Run() returning an error → exit 1); provider.go maps it through the
-// exit_status / stderr matchers.
-func dispatch(ep *vncEndpoint, op *spec.Op, in *params.VncInput) (string, error) {
+// input (params.VncInput, decoded once by provider.go); step carries the input map the
+// required-modifier check reads. A returned error is the verb FAILING (provider.go maps it
+// through Observation: exit_status 1 and stderr).
+func dispatch(ep *vncEndpoint, step *spec.Step, in *params.VncInput) (string, error) {
 	method := in.Method
-	if err := sdk.RequireModifiers(method, op, requiredModifiers); err != nil {
+	if err := sdk.RequireModifiers(method, step, requiredModifiers); err != nil {
 		return "", err
 	}
 	c, err := NewVNCClient(ep.Addr, ep.Password)
