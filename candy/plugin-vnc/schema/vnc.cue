@@ -1,3 +1,16 @@
+// _vncMethod — the vnc operations, one row per method word (D-PAT-1: the method
+// enum is derived from this table, never written out alternative by alternative).
+_vncMethod: {
+	status:     {}
+	screenshot: {}
+	click:      {}
+	mouse:      {}
+	type:       {}
+	key:        {}
+	rfb:        {}
+} @vocab(vnc)
+_vncMethodWord: [for w, _ in _vncMethod {w}]
+
 // The `vnc` plugin's OWN CUE schema — the typed plugin_input for the `vnc`
 // RFB/VNC check verb. It is the SINGLE SOURCE for this plugin's params, used two
 // ways:
@@ -20,7 +33,7 @@
 #VncInput: {
 	// method — the vnc method to dispatch; author the map form `vnc: {method: status}`.
 	// The input is a mapping: a raw scalar (`vnc: status`) is rejected.
-	method: "status" | "screenshot" | "click" | "mouse" | "type" | "key" | "rfb"
+	method: or(_vncMethodWord)
 	// x / y — desktop-absolute coordinates (click/mouse).
 	x?: int @go(,type=int)
 	y?: int @go(,type=int)
