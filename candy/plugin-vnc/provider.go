@@ -38,14 +38,14 @@ func (verb) Reserved() string { return "vnc" }
 // judge.
 //
 // The released #CheckOutput (D-ROLE-5) carries no skip status: an unavailable deployment
-// (box mode, no VNC device, no endpoint) fails naming the reason. The signed skip
-// mechanisms are the step's authored skip_exit and its context/phase gating.
+// (box mode, no VNC device, no endpoint) fails naming the reason. Author the check in a
+// live context and only on deployments that have a VNC display.
 func (verb) RunVerb(ctx context.Context, cc kit.CheckContext, step *spec.Step) spec.CheckOutput {
 	var in params.VncInput
 	fields, ok := step.Input.(map[string]any)
 	if !ok {
 		if s, isScalar := step.Input.(string); isScalar {
-			return kit.Failf("vnc: the scalar shorthand `vnc: %s` is retired with the typed step contract; author vnc: {method: %s}", s, s)
+			return kit.Failf("vnc: scalar input `vnc: %s` is not accepted; author vnc: {method: %s}", s, s)
 		}
 		return kit.Failf("vnc: input must be a mapping, got %T", step.Input)
 	}

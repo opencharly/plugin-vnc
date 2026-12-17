@@ -113,11 +113,10 @@ func TestRunVerbBoxModeFails(t *testing.T) {
 }
 
 func TestRunVerbScalarShorthandRejected(t *testing.T) {
-	// The typed step contract retires the verb-primary scalar shorthand; a raw
-	// scalar input must fail naming the map form to migrate to.
+	// A raw scalar input is rejected and names the map form to author.
 	out := NewCheckVerb().RunVerb(context.Background(), &fakeCC{mode: kit.ModeLive}, &spec.Step{Verb: "vnc", Input: "status"})
-	if out.ExitStatus == 0 || !strings.Contains(out.Stderr, "scalar shorthand") || !strings.Contains(out.Stderr, "vnc: {method: status}") {
-		t.Fatalf("want scalar-shorthand migration failure, got exit=%d stderr=%q", out.ExitStatus, out.Stderr)
+	if out.ExitStatus == 0 || !strings.Contains(out.Stderr, "not accepted") || !strings.Contains(out.Stderr, "vnc: {method: status}") {
+		t.Fatalf("want scalar-input rejection, got exit=%d stderr=%q", out.ExitStatus, out.Stderr)
 	}
 }
 

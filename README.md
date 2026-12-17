@@ -41,12 +41,11 @@ Then author the verb in a plan:
   context: [runtime]
 ```
 
-The typed step contract retires the verb-primary scalar shorthand (`vnc: status`);
-author the map form `vnc: {method: status}`. A `vnc:` check on a deployment with no
-VNC device or endpoint fails naming the reason rather than skipping: `#CheckOutput`
-carries no skip status (D-ROLE-5). Keep `vnc:` checks in the live context and on
-VNC-bearing deployments; the signed skip is the step's `skip_exit` or its
-context/phase gating.
+Author the map form `vnc: {method: status}`; a raw scalar (`vnc: status`) is
+rejected. A `vnc:` check on a deployment with no VNC device or endpoint fails
+naming the reason rather than skipping: `#CheckOutput` carries no skip status
+(D-ROLE-5). Author `vnc:` checks in the live context (`context: [runtime]`) and
+only on deployments that have a VNC display.
 
 The R10 consumer is a `wayvnc`-bearing pod bed whose check composes this plugin
 (e.g. `sway-browser-vnc` via `sway-desktop-vnc`).

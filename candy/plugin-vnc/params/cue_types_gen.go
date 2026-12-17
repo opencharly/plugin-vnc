@@ -23,8 +23,7 @@ package params
 // is a def-name collision check, not a base-reference resolver).
 type VncInput struct {
 	// method — the vnc method to dispatch; author the map form `vnc: {method: status}`.
-	// The verb-primary scalar shorthand (`vnc: status`) is retired with the typed step
-	// contract (spec v0.2026350.1424).
+	// The input is a mapping: a raw scalar (`vnc: status`) is rejected.
 	Method string `json:"method"`
 
 	// x / y — desktop-absolute coordinates (click/mouse).

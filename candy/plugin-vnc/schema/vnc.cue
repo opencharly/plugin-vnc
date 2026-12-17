@@ -19,8 +19,7 @@
 // is a def-name collision check, not a base-reference resolver).
 #VncInput: {
 	// method — the vnc method to dispatch; author the map form `vnc: {method: status}`.
-	// The verb-primary scalar shorthand (`vnc: status`) is retired with the typed step
-	// contract (spec v0.2026350.1424).
+	// The input is a mapping: a raw scalar (`vnc: status`) is rejected.
 	method: "status" | "screenshot" | "click" | "mouse" | "type" | "key" | "rfb"
 	// x / y — desktop-absolute coordinates (click/mouse).
 	x?: int @go(,type=int)
