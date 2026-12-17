@@ -1,22 +1,18 @@
 // The `vnc` plugin's OWN CUE schema — the typed plugin_input for the `vnc`
 // RFB/VNC check verb. It is the SINGLE SOURCE for this plugin's params, used two
-// ways (the same contract core `spec` and the http plugin use):
+// ways:
 //
-//  1. GENERATE the Go param struct — `cue exp gengotypes` (driven by the cue:gen
-//     pipeline, which wraps this with `package params` + `@go(params)`) emits
-//     ../params/cue_types_gen.go, so the provider decodes plugin_input into a
-//     TYPED struct, never a hand-parsed map.
+//  1. GENERATE the Go param struct — `cue exp gengotypes` (the schema→Go pipeline
+//     wraps this under a `package params` header) emits ../params/cue_types_gen.go,
+//     so the verb decodes plugin_input into a TYPED struct, never a hand-parsed map.
 //  2. VALIDATE authored input AT RUNTIME — the plugin serves this source over the
 //     Describe channel; the host splices it onto the base (base ++ plugin) and
-//     validates every authored `vnc:` step's plugin_input against #VncInput.
+//     validates every authored `vnc:` step's input against #VncInput.
 //
-// The verb's own fields are not on core #Op: an authored `vnc: <method>` step
-// (scalar sugar) or `vnc: {method: …, x: …}` (map form) desugars to the
-// INTERNAL plugin/plugin_input envelope, and every vnc-exclusive modifier
-// lives HERE — the method enum is this def's `method` field, so the raw RFB
-// sub-method is `http_method` (the input's `method` key is the VERB method).
-// The shared assertion matchers (exit_status/stdout/stderr) and the general
-// `timeout` stay on core #Op, read off the step Op by the provider.
+// Every vnc-exclusive modifier lives HERE — the method enum is this def's `method`
+// field, so the raw RFB sub-method is `http_method` (the input's `method` key is
+// the VERB method). The shared step modifiers (id, run_as, timeout, exit_status,
+// stdout, stderr) stay on the step.
 //
 // SELF-CONTAINED: it references NO base def, so it compiles standalone
 // (gengotypes + the load-gate compile) AND splices onto the base (base ++ plugin
@@ -24,13 +20,7 @@
 #VncInput: {
 	// method — the vnc method to dispatch (also
 	// the scalar-sugar primary: `vnc: <method>`).
-	method: "status" | "screenshot" | "click" | "mouse" | "type" | "key" | "rfb" | "session"
-	// action — start|stop|status for a session (session). session start begins
-	// capturing the RFB framebuffer at fps into an MJPEG stream (the host-side
-	// detached recorder); session stop finalizes it to the evidence row.
-	action?: "start" | "stop" | "status" @go(Action)
-	// fps — the framebuffer capture rate for session (default 5).
-	fps?: int & >=1 @go(Fps,type=int)
+	method: "status" | "screenshot" | "click" | "mouse" | "type" | "key" | "rfb"
 	// x / y — desktop-absolute coordinates (click/mouse).
 	x?: int @go(,type=int)
 	y?: int @go(,type=int)
@@ -58,19 +48,4 @@
 	artifact_min_dimensions?: string & =~"^[0-9]+x[0-9]+$" @go(ArtifactMinDimensions)
 	artifact_not_uniform?:    bool                         @go(ArtifactNotUniform)
 	artifact_contains_text?:  string                       @go(ArtifactContainsText)
-	// session — the DETACHED host-side recorder: `vnc: session` starts
-	// the plugin's OWN binary in recorder mode through the runner's generic
-	// background-session service (plugin-check's verb:session seam). The recorder
-	// holds the RFB wire itself — the provider stays wire-free — polls the
-	// framebuffer at fps into state_dir/frames.mjpeg, and on SIGTERM finalizes with
-	// the FINAL marker + the evidence row.json. venue/phase are stamped into the
-	// evidence row.
-	session_id?: string @go(SessionId)
-	state_dir?:  string @go(StateDir)
-	// artifact_dir — the runner-injected generic evidence-artifact dir (verb-agnostic;
-	// the provider appends its own filename/extension).
-	artifact_dir?: string @go(ArtifactDir)
-	log_dir?:  string @go(LogDir)
-	venue?:      string @go(Venue)
-	phase?:      string @go(Phase)
 }

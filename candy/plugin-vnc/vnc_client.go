@@ -683,10 +683,14 @@ func (c *VNCClient) DesktopName() string { return c.name }
 // is torn down by the preresolve cleanup AFTER this Invoke), so the plugin only closes
 // its own TCP connection + zlib reader.
 func (c *VNCClient) Close() error {
+	var err error
 	if c.zReader != nil {
-		c.zReader.Close()
+		err = c.zReader.Close()
 	}
-	return c.conn.Close()
+	if cerr := c.conn.Close(); err == nil {
+		err = cerr
+	}
+	return err
 }
 
 // --- ZRLE encoding support (RFC 6143 §7.7.6) ---

@@ -10,10 +10,10 @@ Canonical files:
 - `candy/plugin-vnc/charly.yml` — the `plugin-vnc:` candy entity (`plugin:`
   block, `plan:` checks).
 - `candy/plugin-vnc/methods.go` — the `status`/`screenshot`/`click`/`mouse`/
-  `type`/`key`/`rfb`/`session` methods.
+  `type`/`key`/`rfb` methods.
 - `candy/plugin-vnc/vnc_client.go` — the stdlib-only RFB client.
-- `candy/plugin-vnc/recorder.go` / `session_method.go` — the detached framebuffer
-  recorder.
+- `candy/plugin-vnc/provider.go` / `plugin.go` — the compiled-in kit check verb
+  (`RunVerb`, `NewMeta`).
 - `candy/plugin-vnc/schema/vnc.cue` — the self-contained `#VncInput`.
 - `.github/workflows/tag-on-merge.yml` — the CalVer tag at every merge commit.
 - `README.md` — user overview only; never agent guidance.
@@ -21,8 +21,8 @@ Canonical files:
 ## Load these skills first (R0)
 
 - `/charly-internals:plugin` — the plugin authoring reference: the `plugin:`
-  block, the unified Provider model, the out-of-process shape, the per-plugin
-  CUE-schema contract, placement. Load before touching the provider or schema.
+  block, the unified Provider model, the kit check-verb shape, the per-plugin
+  CUE-schema contract. Load before touching the provider or schema.
 - `/charly-check:vnc` — the `vnc:` verb this candy serves.
 - `/charly-check:check` — the check orchestrator, beds and the R10 sequence.
 - `/charly-internals:git-workflow` — before any git/PR action.
@@ -31,8 +31,7 @@ Canonical files:
 
 - `go build ./...` in `candy/plugin-vnc/` — compile the plugin module.
 - `go test ./...` in `candy/plugin-vnc/` — the plugin's Go tests
-  (`vnc_client_test.go`, `rfb_server_test.go`, `session_test.go`,
-  `session_wire_test.go`).
+  (`vnc_client_test.go`, `meta_test.go`).
 - `charly box validate` at the repo root — the structural check (the candy +
   `plugin:` block, CUE schema).
 - The merge gate is the **org-wide** `charly/pr-validator` (required check

@@ -4,23 +4,19 @@ package params
 
 // The `vnc` plugin's OWN CUE schema — the typed plugin_input for the `vnc`
 // RFB/VNC check verb. It is the SINGLE SOURCE for this plugin's params, used two
-// ways (the same contract core `spec` and the http plugin use):
+// ways:
 //
-//  1. GENERATE the Go param struct — `cue exp gengotypes` (driven by the cue:gen
-//     pipeline, which wraps this with `package params` + `@go(params)`) emits
-//     ../params/cue_types_gen.go, so the provider decodes plugin_input into a
-//     TYPED struct, never a hand-parsed map.
+//  1. GENERATE the Go param struct — `cue exp gengotypes` (the schema→Go pipeline
+//     wraps this under a `package params` header) emits ../params/cue_types_gen.go,
+//     so the verb decodes plugin_input into a TYPED struct, never a hand-parsed map.
 //  2. VALIDATE authored input AT RUNTIME — the plugin serves this source over the
 //     Describe channel; the host splices it onto the base (base ++ plugin) and
-//     validates every authored `vnc:` step's plugin_input against #VncInput.
+//     validates every authored `vnc:` step's input against #VncInput.
 //
-// The verb's own fields are not on core #Op: an authored `vnc: <method>` step
-// (scalar sugar) or `vnc: {method: …, x: …}` (map form) desugars to the
-// INTERNAL plugin/plugin_input envelope, and every vnc-exclusive modifier
-// lives HERE — the method enum is this def's `method` field, so the raw RFB
-// sub-method is `http_method` (the input's `method` key is the VERB method).
-// The shared assertion matchers (exit_status/stdout/stderr) and the general
-// `timeout` stay on core #Op, read off the step Op by the provider.
+// Every vnc-exclusive modifier lives HERE — the method enum is this def's `method`
+// field, so the raw RFB sub-method is `http_method` (the input's `method` key is
+// the VERB method). The shared step modifiers (id, run_as, timeout, exit_status,
+// stdout, stderr) stay on the step.
 //
 // SELF-CONTAINED: it references NO base def, so it compiles standalone
 // (gengotypes + the load-gate compile) AND splices onto the base (base ++ plugin
@@ -28,39 +24,31 @@ package params
 type VncInput struct {
 	// method — the vnc method to dispatch (also
 	// the scalar-sugar primary: `vnc: <method>`).
-	Method string `yaml:"method,omitempty" json:"method"`
-
-	// action — start|stop|status for a session (session). session start begins
-	// capturing the RFB framebuffer at fps into an MJPEG stream (the host-side
-	// detached recorder); session stop finalizes it to the evidence row.
-	Action string `yaml:"action,omitempty" json:"action,omitempty"`
-
-	// fps — the framebuffer capture rate for session (default 5).
-	Fps int `yaml:"fps,omitempty" json:"fps,omitempty"`
+	Method string `json:"method"`
 
 	// x / y — desktop-absolute coordinates (click/mouse).
-	X int `yaml:"x,omitempty" json:"x,omitempty"`
+	X int `json:"x,omitzero"`
 
-	Y int `yaml:"y,omitempty" json:"y,omitempty"`
+	Y int `json:"y,omitzero"`
 
 	// button — the mouse button for click (left/right/middle; default left).
-	Button string `yaml:"button,omitempty" json:"button,omitempty"`
+	Button string `json:"button,omitzero"`
 
 	// text — the text `type` types.
-	Text string `yaml:"text,omitempty" json:"text,omitempty"`
+	Text string `json:"text,omitzero"`
 
 	// key — the named key `key` presses.
-	KeyName string `yaml:"key,omitempty" json:"key,omitempty"`
+	KeyName string `json:"key,omitzero"`
 
 	// http_method — the raw RFB sub-method `rfb` sends (key/pointer/cut-text/
 	// fbupdate-request (`method` here is the VERB method), as cdp's `raw` does.
-	HttpMethod string `yaml:"http_method,omitempty" json:"http_method,omitempty"`
+	HttpMethod string `json:"http_method,omitzero"`
 
 	// params — the JSON params blob `rfb` passes to the sub-method.
-	Params string `yaml:"params,omitempty" json:"params,omitempty"`
+	Params string `json:"params,omitzero"`
 
 	// artifact — the host path `screenshot` writes the PNG to.
-	Artifact string `yaml:"artifact,omitempty" json:"artifact,omitempty"`
+	Artifact string `json:"artifact,omitzero"`
 
 	// artifact_min_bytes / artifact_min_dimensions / artifact_not_uniform /
 	// artifact_contains_text — the post-run artifact-reality assertions
@@ -69,32 +57,11 @@ type VncInput struct {
 	// engine and its language data are a host prerequisite of any bed that authors it),
 	// which is what lets a `vnc: screenshot` assert what the STREAMED DESKTOP shows
 	// rather than only that a file exists and is not uniform.
-	ArtifactMinBytes int `yaml:"artifact_min_bytes,omitempty" json:"artifact_min_bytes,omitempty"`
+	ArtifactMinBytes int `json:"artifact_min_bytes,omitzero"`
 
-	ArtifactMinDimensions string `yaml:"artifact_min_dimensions,omitempty" json:"artifact_min_dimensions,omitempty"`
+	ArtifactMinDimensions string `json:"artifact_min_dimensions,omitzero"`
 
-	ArtifactNotUniform bool `yaml:"artifact_not_uniform,omitempty" json:"artifact_not_uniform,omitempty"`
+	ArtifactNotUniform bool `json:"artifact_not_uniform,omitzero"`
 
-	ArtifactContainsText string `yaml:"artifact_contains_text,omitempty" json:"artifact_contains_text,omitempty"`
-
-	// session — the DETACHED host-side recorder: `vnc: session` starts
-	// the plugin's OWN binary in recorder mode through the runner's generic
-	// background-session service (plugin-check's verb:session seam). The recorder
-	// holds the RFB wire itself — the provider stays wire-free — polls the
-	// framebuffer at fps into state_dir/frames.mjpeg, and on SIGTERM finalizes with
-	// the FINAL marker + the evidence row.json. venue/phase are stamped into the
-	// evidence row.
-	SessionId string `yaml:"session_id,omitempty" json:"session_id,omitempty"`
-
-	StateDir string `yaml:"state_dir,omitempty" json:"state_dir,omitempty"`
-
-	// artifact_dir — the runner-injected generic evidence-artifact dir (verb-agnostic;
-	// the provider appends its own filename/extension).
-	ArtifactDir string `yaml:"artifact_dir,omitempty" json:"artifact_dir,omitempty"`
-
-	LogDir string `yaml:"log_dir,omitempty" json:"log_dir,omitempty"`
-
-	Venue string `yaml:"venue,omitempty" json:"venue,omitempty"`
-
-	Phase string `yaml:"phase,omitempty" json:"phase,omitempty"`
+	ArtifactContainsText string `json:"artifact_contains_text,omitzero"`
 }

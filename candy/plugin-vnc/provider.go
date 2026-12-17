@@ -2,25 +2,19 @@ package vnc
 
 import (
 	"context"
-	"encoding/json"
-	"fmt"
 
 	"github.com/opencharly/plugin-vnc/candy/plugin-vnc/params"
 	"github.com/opencharly/sdk"
 	"github.com/opencharly/sdk/kit"
-	pb "github.com/opencharly/spec/proto"
 	"github.com/opencharly/spec/spec"
 )
 
-// provider.go is the out-of-process vnc verb provider — charly's host dispatches a
-// `vnc:` check step to it through the registry (ResolveVerb("vnc") → this grpcProvider →
-// Provider.Invoke) with the FULL #Op marshaled as params_json and a CheckEnv snapshot as
-// env. Because the out-of-process path does NOT run a host-side matcher
-// pipeline, this Invoke OWNS the whole verdict: DIAL the host-pre-resolved RFB endpoint
-// (the host owns the podman / venue / libvirt resolution + any bridge/SSH tunnel),
-// dispatch the method, then evaluate the stdout/stderr/exit_status matchers + the
-// screenshot artifact validators itself (via the shared sdk implementation — R3), and
-// return the wire {status,message} the host decodes.
+// provider.go is the vnc verb provider for the compiled-in kit contract — charly
+// dispatches a `vnc:` check step to RunVerb with the live CheckContext and the step's
+// typed plugin_input (params.VncInput). The verb owns the observation: it resolves the
+// RFB endpoint, dispatches the method, and returns what it observed; the runner judges
+// the step's exit_status/stdout/stderr matchers (D-ROLE-5) and the screenshot artifact
+// validators run on the produced artifact.
 
 // vncEndpoint is the dialable RFB endpoint the plugin builds from the addr the generic
 // VM-graphics reverse-leg (cc.ResolveGraphicsEndpoint) returns for the deployment's VNC
@@ -32,81 +26,48 @@ type vncEndpoint struct {
 	Password string `json:"password"`
 }
 
-// vncEnv is the plugin-side decode of the CheckEnv the host ships as Operation.Env for a
-// `vnc:` check step (provider_checkenv.go). Box/Mode mirror the shared CheckEnv; the endpoint
-// is no longer pre-shipped — the plugin resolves it via cc.ResolveGraphicsEndpoint;
-// Venue is the shared snapshot's venue id (session evidence-row provenance).
-type vncEnv struct {
-	Box   string `json:"box"`
-	Mode  string `json:"mode"` // "live" | "box"
-	Venue string `json:"venue"`
-}
+type verb struct{}
 
-type provider struct{ pb.UnimplementedProviderServer }
+// Reserved returns the verb word (verb:vnc).
+func (verb) Reserved() string { return "vnc" }
 
-// Invoke runs one `vnc:` operation. It decodes the full #Op, the typed plugin
-// input (params.VncInput — the per-verb fields live in the desugared
-// plugin_input since the schema-compaction cutover), and the env, skips in box
-// mode (no live VNC endpoint on a disposable `charly check box`), skips a nil
-// endpoint, dials the pre-resolved RFB endpoint, dispatches the method, and
-// self-evaluates the matchers + screenshot artifact validators.
-func (provider) Invoke(ctx context.Context, req *pb.InvokeRequest) (*pb.InvokeReply, error) {
-	var op spec.Op
-	if len(req.GetParamsJson()) > 0 {
-		if err := json.Unmarshal(req.GetParamsJson(), &op); err != nil {
-			return sdk.ResultJSON("fail", "vnc: decode op: "+err.Error())
-		}
-	}
+// RunVerb runs one `vnc:` operation. It decodes the typed plugin input (params.VncInput),
+// resolves the dialable RFB endpoint through cc.ResolveGraphicsEndpoint (the host owns the
+// venue/podman/libvirt resolution + any bridge/SSH tunnel), dispatches the method, and
+// returns the observation for the runner to judge.
+func (verb) RunVerb(ctx context.Context, cc kit.CheckContext, step *spec.Step) spec.CheckOutput {
 	var in params.VncInput
-	kit.DecodeInput(op.PluginInput, &in)
-	var env vncEnv
-	if len(req.GetEnvJson()) > 0 {
-		_ = json.Unmarshal(req.GetEnvJson(), &env)
-	}
+	fields, _ := step.Input.(map[string]any)
+	kit.DecodeInput(fields, &in)
 	method := in.Method
 
-	// Live-deployment verb: skip under `charly check box` (no running VNC server on a
-	// disposable `podman run --rm`) — mirrors the host's RunModeBox/box-mode skip.
-	if env.Mode == "box" {
-		return sdk.ResultJSON("skip", fmt.Sprintf("vnc: %s requires a running deployment (skip under charly check box)", method))
+	// Live-deployment verb: not observable under `charly check box` (no running VNC
+	// server on a disposable container).
+	if cc.Mode() == kit.ModeBox {
+		return kit.Failf("vnc: %s requires a running deployment (not observable under charly check box)", method)
 	}
 	// Resolve the dialable RFB endpoint via the GENERIC VM-graphics reverse-leg
 	// (cc.ResolveGraphicsEndpoint) — the host owns the venue/podman/libvirt resolution + any
 	// bridge/SSH tunnel + the credential-store password, venue-aware (container 5900 or VM
-	// <graphics type='vnc'>). Replaces the former host-side vnc preresolver.
-	cc, err := sdk.NewCheckContext(req.GetExecutorBrokerId(), req.GetEnvJson())
-	if err != nil {
-		return sdk.ResultJSON("fail", fmt.Sprintf("vnc: %s: %v", method, err))
-	}
+	// <graphics type='vnc'>).
 	ge, err := cc.ResolveGraphicsEndpoint(ctx, "vnc")
 	if err != nil {
-		return sdk.ResultJSON("fail", fmt.Sprintf("vnc: %s: %v", method, err))
+		return kit.Failf("vnc: %s: %v", method, err)
 	}
-	// N/A: a VM that declares no VNC display device.
+	// A VM that declares no VNC display device.
 	if ge.Skip {
-		return sdk.ResultJSON("skip", fmt.Sprintf("vnc %s — N/A: %s", method, ge.SkipMessage))
+		return kit.Failf("vnc %s — N/A: %s", method, ge.SkipMessage)
 	}
-	// No live deployment context (no-box) → skip, the analogue of the host's empty-box skip.
-	// vnc always resolves to a TCP Addr (the host bridges any UNIX socket).
+	// No live deployment context (no-box) → the endpoint is unresolved.
 	if ge.Addr == "" {
-		return sdk.ResultJSON("skip", fmt.Sprintf("vnc: %s has no resolved VNC endpoint (box=%q)", method, env.Box))
+		return kit.Failf("vnc: %s has no resolved VNC endpoint (box=%q)", method, cc.Box())
 	}
 	ep := &vncEndpoint{Addr: ge.Addr, Password: ge.Password}
 
-	// session (Cutover E, E-1): the DETACHED recorder holds the RFB wire — the provider
-	// never dials. The endpoint resolution above gates on the live deployment (mirroring
-	// the record-session contract); start hands the spawn to the runner's generic
-	// background-session service (verb:session) over the InvokeProvider reverse leg;
-	// stop/status talk to that same service. No artifact is produced inside this Invoke
-	// (the recorder writes frames.mjpeg detached), so artifactMethod stays false.
-	if method == "session" {
-		out, runErr := runSession(ctx, cc, ep, &in, env.Venue)
-		return sdk.VerbVerdict("vnc", method, out, runErr, &op, false)
-	}
+	out, runErr := dispatch(ep, step, &in)
 
-	out, runErr := dispatch(ep, &op, &in)
-
-	// The shared exit/stdout/stderr + screenshot-artifact verdict pipeline (R3). screenshot is
-	// vnc's one artifact-producing method.
-	return sdk.VerbVerdict("vnc", method, out, runErr, &op, method == "screenshot")
+	// The shared observation: screenshot writes an artifact, so its artifact
+	// validators run here; the step's stdout/stderr/exit_status matchers are judged
+	// by the runner (D-ROLE-5).
+	return sdk.Observation(out, runErr, step, method == "screenshot")
 }
