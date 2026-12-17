@@ -34,12 +34,19 @@ Then author the verb in a plan:
 ```yaml
 - check: the VNC server is up
   id: vnc-status
-  vnc: status
+  vnc: {method: status}
   stdout: [{contains: ok}]
   eventually: 60s
   retry_interval: 5s
   context: [runtime]
 ```
+
+The typed step contract retires the verb-primary scalar shorthand (`vnc: status`);
+author the map form `vnc: {method: status}`. A `vnc:` check on a deployment with no
+VNC device or endpoint fails naming the reason rather than skipping: `#CheckOutput`
+carries no skip status (D-ROLE-5). Keep `vnc:` checks in the live context and on
+VNC-bearing deployments; the signed skip is the step's `skip_exit` or its
+context/phase gating.
 
 The R10 consumer is a `wayvnc`-bearing pod bed whose check composes this plugin
 (e.g. `sway-browser-vnc` via `sway-desktop-vnc`).

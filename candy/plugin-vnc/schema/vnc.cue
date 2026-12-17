@@ -18,8 +18,9 @@
 // (gengotypes + the load-gate compile) AND splices onto the base (base ++ plugin
 // is a def-name collision check, not a base-reference resolver).
 #VncInput: {
-	// method — the vnc method to dispatch (also
-	// the scalar-sugar primary: `vnc: <method>`).
+	// method — the vnc method to dispatch; author the map form `vnc: {method: status}`.
+	// The verb-primary scalar shorthand (`vnc: status`) is retired with the typed step
+	// contract (spec v0.2026350.1424).
 	method: "status" | "screenshot" | "click" | "mouse" | "type" | "key" | "rfb"
 	// x / y — desktop-absolute coordinates (click/mouse).
 	x?: int @go(,type=int)

@@ -112,6 +112,15 @@ func TestRunVerbBoxModeFails(t *testing.T) {
 	}
 }
 
+func TestRunVerbScalarShorthandRejected(t *testing.T) {
+	// The typed step contract retires the verb-primary scalar shorthand; a raw
+	// scalar input must fail naming the map form to migrate to.
+	out := NewCheckVerb().RunVerb(context.Background(), &fakeCC{mode: kit.ModeLive}, &spec.Step{Verb: "vnc", Input: "status"})
+	if out.ExitStatus == 0 || !strings.Contains(out.Stderr, "scalar shorthand") || !strings.Contains(out.Stderr, "vnc: {method: status}") {
+		t.Fatalf("want scalar-shorthand migration failure, got exit=%d stderr=%q", out.ExitStatus, out.Stderr)
+	}
+}
+
 // rfbServerStub is a minimal RFC 6143 RFB server: version 3.8 handshake with the None
 // security type, ServerInit, SetPixelFormat/SetEncodings reads, and Raw-encoded framebuffer
 // updates for every FramebufferUpdateRequest.

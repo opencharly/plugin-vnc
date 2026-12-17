@@ -31,13 +31,24 @@ type verb struct{}
 // Reserved returns the verb word (verb:vnc).
 func (verb) Reserved() string { return "vnc" }
 
-// RunVerb runs one `vnc:` operation. It decodes the typed plugin input (params.VncInput),
-// resolves the dialable RFB endpoint through cc.ResolveGraphicsEndpoint (the host owns the
-// venue/podman/libvirt resolution + any bridge/SSH tunnel), dispatches the method, and
-// returns the observation for the runner to judge.
+// RunVerb runs one `vnc:` operation. It decodes the typed plugin input (params.VncInput)
+// from the step's map input, resolves the dialable RFB endpoint through
+// cc.ResolveGraphicsEndpoint (the host owns the venue/podman/libvirt resolution + any
+// bridge/SSH tunnel), dispatches the method, and returns the observation for the runner to
+// judge.
+//
+// The released #CheckOutput (D-ROLE-5) carries no skip status: an unavailable deployment
+// (box mode, no VNC device, no endpoint) fails naming the reason. The signed skip
+// mechanisms are the step's authored skip_exit and its context/phase gating.
 func (verb) RunVerb(ctx context.Context, cc kit.CheckContext, step *spec.Step) spec.CheckOutput {
 	var in params.VncInput
-	fields, _ := step.Input.(map[string]any)
+	fields, ok := step.Input.(map[string]any)
+	if !ok {
+		if s, isScalar := step.Input.(string); isScalar {
+			return kit.Failf("vnc: the scalar shorthand `vnc: %s` is retired with the typed step contract; author vnc: {method: %s}", s, s)
+		}
+		return kit.Failf("vnc: input must be a mapping, got %T", step.Input)
+	}
 	kit.DecodeInput(fields, &in)
 	method := in.Method
 

@@ -22,7 +22,8 @@ plugin-vnc:
         plan:
             - check: the vnc verb dispatches through the provider registry and reports the VNC server status on a live desktop deployment with a wayvnc endpoint (the plugin verb dials the host-resolved RFB address)
               id: vnc-verb-dispatches
-              vnc: status
+              vnc:
+                method: status
               stdout:
                 - contains: ok
               eventually: 60s
