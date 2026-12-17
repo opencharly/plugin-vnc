@@ -17,10 +17,24 @@
 // SELF-CONTAINED: it references NO base def, so it compiles standalone
 // (gengotypes + the load-gate compile) AND splices onto the base (base ++ plugin
 // is a def-name collision check, not a base-reference resolver).
+
+// _vncMethod — the vnc operations, one row per method word (D-PAT-1: the method
+// enum is derived from this table, never written out alternative by alternative).
+_vncMethod: {
+	status:     {}
+	screenshot: {}
+	click:      {}
+	mouse:      {}
+	type:       {}
+	key:        {}
+	rfb:        {}
+} @vocab(vnc)
+_vncMethodWord: [for w, _ in _vncMethod {w}]
+
 #VncInput: {
 	// method — the vnc method to dispatch; author the map form `vnc: {method: status}`.
 	// The input is a mapping: a raw scalar (`vnc: status`) is rejected.
-	method: "status" | "screenshot" | "click" | "mouse" | "type" | "key" | "rfb"
+	method: or(_vncMethodWord)
 	// x / y — desktop-absolute coordinates (click/mouse).
 	x?: int @go(,type=int)
 	y?: int @go(,type=int)
