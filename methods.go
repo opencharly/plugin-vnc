@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/opencharly/plugin-vnc/candy/plugin-vnc/params"
+	"github.com/opencharly/plugin-vnc/params"
 	"github.com/opencharly/sdk"
 	"github.com/opencharly/spec/spec"
 )
@@ -45,10 +45,10 @@ var requiredModifiers = map[string][]string{
 
 // dispatch checks required modifiers, dials the host-pre-resolved RFB endpoint, and runs
 // one vnc method, returning its captured output. The per-verb fields ride the typed plugin
-// input (params.VncInput, decoded once by provider.go); step carries the input map the
+// input (params.VncCheck, decoded once by provider.go); step carries the input map the
 // required-modifier check reads. A returned error is the verb FAILING (provider.go maps it
 // through Observation: exit_status 1 and stderr).
-func dispatch(ep *vncEndpoint, step *spec.Step, in *params.VncInput) (string, error) {
+func dispatch(ep *vncEndpoint, step *spec.Step, in *params.VncCheck) (string, error) {
 	method := in.Method
 	if err := sdk.RequireModifiers(method, step, requiredModifiers); err != nil {
 		return "", err
@@ -112,7 +112,7 @@ func runScreenshot(c *VNCClient, artifact string) (string, error) {
 }
 
 // runClick sends a pointer click at the (desktop-absolute) coordinates.
-func runClick(c *VNCClient, in *params.VncInput) (string, error) {
+func runClick(c *VNCClient, in *params.VncCheck) (string, error) {
 	if err := c.PointerClick(uint16(in.X), uint16(in.Y), vncButton(in.Button)); err != nil {
 		return "", fmt.Errorf("clicking at (%d, %d): %w", in.X, in.Y, err)
 	}
@@ -121,7 +121,7 @@ func runClick(c *VNCClient, in *params.VncInput) (string, error) {
 }
 
 // runMouse moves the pointer without clicking.
-func runMouse(c *VNCClient, in *params.VncInput) (string, error) {
+func runMouse(c *VNCClient, in *params.VncCheck) (string, error) {
 	if err := c.PointerMove(uint16(in.X), uint16(in.Y)); err != nil {
 		return "", fmt.Errorf("moving mouse to (%d, %d): %w", in.X, in.Y, err)
 	}
@@ -156,7 +156,7 @@ func runKey(c *VNCClient, keyName string) (string, error) {
 // runRfb sends a raw RFB message. The RFB sub-method rides on the input's
 // http_method key (key/pointer/cut-text/fbupdate-request — the renamed former
 // shared `method` modifier); its JSON params ride on the input's params key.
-func runRfb(c *VNCClient, in *params.VncInput) (string, error) {
+func runRfb(c *VNCClient, in *params.VncCheck) (string, error) {
 	switch in.HttpMethod {
 	case "key":
 		var args struct {

@@ -1,67 +1,40 @@
 # plugin-vnc
 
-VNC/RFB desktop automation for OpenCharly — the `vnc:` check verb.
-
-The verb drives a live deployment's VNC desktop over the RFB protocol (RFC 6143)
-with a custom, stdlib-only VNC client (VeNCrypt/TLS + ZRLE decode). It is a
-compiled-in `kit.CheckVerbProvider`: charly registers `NewCheckVerb()` and
-`NewMeta()` when the candy is listed in `compiled_plugins`, so the RFB client
-lives here, out of charly's core check surface.
-
-The plugin resolves the deployment's VNC endpoint via the generic
-`cc.ResolveGraphicsEndpoint` reverse-leg (the host owns the podman / venue /
-libvirt / port-mapping machinery) — a container's published port 5900, or a VM's
-libvirt-discovered `<graphics type='vnc'>` listener bridged/tunneled to a
-host-reachable TCP address — plus the resolved password. It needs no container
-inspection at all.
+The check verb `vnc`: drives a deployment's VNC desktop over the RFB protocol — status, screenshot, click,
+mouse, type, key and raw RFB operations — and reports what it saw, which core compares with what the check
+expects.
 
 ## What it provides
 
-| Capability | Surface |
-|---|---|
-| `verb:vnc` | the `vnc:` check verb — `status`, `screenshot`, `click`, `mouse`, `type`, `key`, `rfb` |
+- `verb:vnc` — the `vnc:` check verb with the methods `status`, `screenshot`, `click`, `mouse`, `type`, `key`
+  and `rfb`.
 
-## How to use it
+## Use it
 
-Compose the plugin candy in a VNC-bearing bed:
-
-```yaml
-- '@github.com/opencharly/plugin-vnc/candy/plugin-vnc:<tag>'
-```
-
-Then author the verb in a plan:
+Author a `vnc:` check in a plan of a deployment with a VNC display:
 
 ```yaml
 - check: the VNC server is up
   id: vnc-status
   vnc: {method: status}
   stdout: [{contains: ok}]
-  eventually: 60s
-  retry_interval: 5s
-  context: [runtime]
 ```
 
-Author the map form `vnc: {method: status}`; a raw scalar (`vnc: status`) is
-rejected. A `vnc:` check on a deployment with no VNC device or endpoint fails
-naming the reason rather than skipping: `#CheckOutput` carries no skip status
-(D-ROLE-5). Author `vnc:` checks in the live context (`context: [runtime]`) and
-only on deployments that have a VNC display.
-
-The R10 consumer is a `wayvnc`-bearing pod bed whose check composes this plugin
-(e.g. `sway-browser-vnc` via `sway-desktop-vnc`).
+The verb speaks RFC 6143 itself (VeNCrypt/TLS and ZRLE decode) and reaches the desktop through the venue's
+display endpoint, which core resolves. Author the map form (`vnc: {method: status}`); a raw scalar is
+rejected. A `vnc:` check on a deployment with no VNC device fails naming the reason rather than skipping
+(`#CheckOutput` carries no skip status, D-ROLE-5).
 
 ## Layout
 
-- `candy/plugin-vnc/` — the plugin module: `methods.go` (the method surface),
-  `vnc_client.go` (the RFB client), `provider.go` / `plugin.go` (the kit check
-  verb), `schema/vnc.cue` (the self-contained `#VncInput`),
-  `params/cue_types_gen.go`.
-- `charly.yml` — the root project manifest (`discover: candy`).
-- `.github/workflows/tag-on-merge.yml` — the CalVer tag at every merge commit.
+- `plugin.go` — the method-table server: `NewServer()` serves the verb's `check` row over `#VncCheck`.
+- `provider.go` / `methods.go` — the verb and its method dispatcher; `vnc_client.go` is the RFB client.
+- `schema/vnc.cue` — `#VncCheck`, the verb's authored input; `params/cue_types_gen.go` is generated from it.
+- `cmd/serve/main.go` — the out-of-process entrypoint.
+- `charly.yml` — the repository manifest (`repo:`, the plugin's `module:` and `provide:`).
 
-## Related
+## OpenCharly
 
-- Owning skill: `/charly-check:vnc` — the `vnc:` RFB/VNC check verb served
-  by this candy.
-- `/charly-internals:plugin` — the plugin and kit check-verb model.
-- [`opencharly/charly`](https://github.com/opencharly/charly) — the charly CLI.
+- Documentation: https://opencharly.ai
+- Development happens in the [opencharly/opencharly](https://github.com/opencharly/opencharly) umbrella: its README is the development setup, its `AGENTS.md` is the rulebook.
+- Issues: file them in this repository, through the org issue form.
