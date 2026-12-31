@@ -1,3 +1,5 @@
+package schema
+
 // _vncMethod — the vnc operations, one row per method word (D-PAT-1: the method
 // enum is derived from this table, never written out alternative by alternative).
 _vncMethod: {
@@ -11,26 +13,12 @@ _vncMethod: {
 } @vocab(vnc)
 _vncMethodWord: [for w, _ in _vncMethod {w}]
 
-// The `vnc` plugin's OWN CUE schema — the typed plugin_input for the `vnc`
-// RFB/VNC check verb. It is the SINGLE SOURCE for this plugin's params, used two
-// ways:
-//
-//  1. GENERATE the Go param struct — `cue exp gengotypes` (the schema→Go pipeline
-//     wraps this under a `package params` header) emits ../params/cue_types_gen.go,
-//     so the verb decodes plugin_input into a TYPED struct, never a hand-parsed map.
-//  2. VALIDATE authored input AT RUNTIME — the plugin serves this source over the
-//     Describe channel; the host splices it onto the base (base ++ plugin) and
-//     validates every authored `vnc:` step's input against #VncInput.
-//
-// Every vnc-exclusive modifier lives HERE — the method enum is this def's `method`
-// field, so the raw RFB sub-method is `http_method` (the input's `method` key is
-// the VERB method). The shared step modifiers (id, run_as, timeout, exit_status,
-// stdout, stderr) stay on the step.
-//
-// SELF-CONTAINED: it references NO base def, so it compiles standalone
-// (gengotypes + the load-gate compile) AND splices onto the base (base ++ plugin
-// is a def-name collision check, not a base-reference resolver).
-#VncInput: {
+// #VncCheck — what a check writes under `vnc`: the method to dispatch and that method's
+// modifiers. The method enum is this def's `method` field, so the raw RFB sub-method is
+// `http_method`. The fields beside it, such as stdout, are spec's, not the verb's (D-VERB-3).
+// params/cue_types_gen.go is generated from this file; params/params_test.go holds the two
+// together, and the check row validates every authored `vnc:` input against it.
+#VncCheck: {
 	// method — the vnc method to dispatch; author the map form `vnc: {method: status}`.
 	// The input is a mapping: a raw scalar (`vnc: status`) is rejected.
 	method: or(_vncMethodWord)

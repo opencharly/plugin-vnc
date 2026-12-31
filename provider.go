@@ -3,7 +3,7 @@ package vnc
 import (
 	"context"
 
-	"github.com/opencharly/plugin-vnc/candy/plugin-vnc/params"
+	"github.com/opencharly/plugin-vnc/params"
 	"github.com/opencharly/sdk"
 	"github.com/opencharly/sdk/kit"
 	"github.com/opencharly/spec/spec"
@@ -11,7 +11,7 @@ import (
 
 // provider.go is the vnc verb provider for the compiled-in kit contract — charly
 // dispatches a `vnc:` check step to RunVerb with the live CheckContext and the step's
-// typed plugin_input (params.VncInput). The verb owns the observation: it resolves the
+// typed plugin_input (params.VncCheck). The verb owns the observation: it resolves the
 // RFB endpoint, dispatches the method, and returns what it observed; the runner judges
 // the step's exit_status/stdout/stderr matchers (D-ROLE-5) and the screenshot artifact
 // validators run on the produced artifact.
@@ -31,7 +31,7 @@ type verb struct{}
 // Reserved returns the verb word (verb:vnc).
 func (verb) Reserved() string { return "vnc" }
 
-// RunVerb runs one `vnc:` operation. It decodes the typed plugin input (params.VncInput)
+// RunVerb runs one `vnc:` operation. It decodes the typed plugin input (params.VncCheck)
 // from the step's map input, resolves the dialable RFB endpoint through
 // cc.ResolveGraphicsEndpoint (the host owns the venue/podman/libvirt resolution + any
 // bridge/SSH tunnel), dispatches the method, and returns the observation for the runner to
@@ -41,7 +41,7 @@ func (verb) Reserved() string { return "vnc" }
 // (box mode, no VNC device, no endpoint) fails naming the reason. Author the check in a
 // live context and only on deployments that have a VNC display.
 func (verb) RunVerb(ctx context.Context, cc kit.CheckContext, step *spec.Step) spec.CheckOutput {
-	var in params.VncInput
+	var in params.VncCheck
 	fields, ok := step.Input.(map[string]any)
 	if !ok {
 		if s, isScalar := step.Input.(string); isScalar {
